@@ -215,11 +215,7 @@ as `CACHE` `step` items: `items.json`, `tree.json` and `pool.json`, each
 stored as soon as it is built, with its readable page (`items.md`, `tree.md`,
 `pool.md`, `review.md`). The client keeps them in the server folder's
 `cache/`, and every pack sends them back (`cache/items.json`, ...); the
-pipeline builds only the files the pack lacks, in that order. The store takes
-longer than one job's time budget: a job that cannot finish the store, or has
-too little time left for the CV, ends with `budget_exceeded`, saying which
-files are built, after storing them. Running the same posting again
-continues. Nothing checks the store against the profile: after a profile
+pipeline builds only the files the pack lacks, in that order. Nothing checks the store against the profile: after a profile
 change, delete `cache/`. No other pipeline stores a `CACHE` item.
 
 Answers `202` with `{"request_id": "<id>", "ok": true, "data": {"reattached":
@@ -364,7 +360,7 @@ the TeX log says where the document breaks:
 | `422` | `latex_compile` | The template or the `.tex` does not compile. The end of the TeX log follows the error line |
 | `429` | `too_many_jobs` | All job slots are busy. Answers with `Retry-After: 30` |
 | `502` | any other pipeline kind (`model_output`, `provider_error`, `provider_unreachable`, …) | The model never produced usable output, or its endpoint failed. An endpoint's body is never echoed — it can carry the endpoint and the key |
-| `504` | `latex_timeout`, `budget_exceeded`, `provider_timeout` | A compile, the whole run, or the provider hit its timeout |
+| `504` | `latex_timeout`, `provider_timeout` | A compile or the provider hit its timeout |
 | `500` | `internal_error` | A bug here. Everything else above is an answer, not a crash |
 
 The stage in brackets (`[cv.profile_scoring]`, `[compile]`, `[render]`) says
