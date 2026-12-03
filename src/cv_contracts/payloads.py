@@ -19,9 +19,7 @@ class ServerStatus(BaseModel):
 
     status: str = Field(description="'ok' when the server can do its job")
     version: str = Field(description="ats-strike-server version")
-    protocol: int = Field(
-        1, description="The wire protocol it speaks; a server that does not say is 1"
-    )
+    protocol: int = Field(1, description="The wire protocol it speaks; a server that does not say is 1")
     pdflatex: bool = Field(description="Whether a pdflatex binary is available")
     models: Dict[str, str] = Field(description="Model name configured per role")
     auth_required: bool = Field(description="Whether a bearer token is required")

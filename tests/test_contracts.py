@@ -53,10 +53,13 @@ def test_an_unknown_location_or_type_is_still_read():
     assert (item.location, item.type) == ("ELSEWHERE", "video")
 
 
-@pytest.mark.parametrize("item", [
-    StoreItem.from_content("CACHE", "step", "pool.json", "[]"),
-    StoreItem.from_content("CV", "cv", "cv.pdf", b"%PDF"),
-])
+@pytest.mark.parametrize(
+    "item",
+    [
+        StoreItem.from_content("CACHE", "step", "pool.json", "[]"),
+        StoreItem.from_content("CV", "cv", "cv.pdf", b"%PDF"),
+    ],
+)
 def test_an_item_round_trips_as_json(item):
     assert StoreItem.model_validate_json(item.model_dump_json()) == item
 
@@ -78,12 +81,15 @@ def test_the_end_carries_no_bill():
     assert set(Failure.model_fields) == {"http_status", "error"}
 
 
-@pytest.mark.parametrize("payload", [
-    Status(status="validation", detail="cv finished\n  on two lines"),
-    StoreItem.from_content("CV", "log", "", "a line"),
-    Done(detail="done, 2 model calls"),
-    Failure(http_status=502, error="model_output [cv.cv]: no usable reply"),
-])
+@pytest.mark.parametrize(
+    "payload",
+    [
+        Status(status="validation", detail="cv finished\n  on two lines"),
+        StoreItem.from_content("CV", "log", "", "a line"),
+        Done(detail="done, 2 model calls"),
+        Failure(http_status=502, error="model_output [cv.cv]: no usable reply"),
+    ],
+)
 def test_an_event_round_trips_as_json(payload):
     kind = next(k for k, model in EVENT_PAYLOADS.items() if isinstance(payload, model))
     assert EVENT_PAYLOADS[kind].model_validate_json(payload.model_dump_json()) == payload
@@ -91,9 +97,15 @@ def test_an_event_round_trips_as_json(payload):
 
 # --- the REST replies --------------------------------------------------------
 def test_a_server_that_does_not_say_its_protocol_is_one():
-    status = ServerStatus.model_validate({
-        "status": "ok", "version": "1.0.4", "pdflatex": True, "models": {}, "auth_required": False,
-    })
+    status = ServerStatus.model_validate(
+        {
+            "status": "ok",
+            "version": "1.0.4",
+            "pdflatex": True,
+            "models": {},
+            "auth_required": False,
+        }
+    )
     assert status.protocol == 1
 
 
@@ -124,8 +136,19 @@ def test_an_envelope_carries_only_the_payload():
 
 def test_the_contracts_know_no_pipeline():
     """No analysis schema, no step names, no rendered-CV shape."""
-    for gone in ("JDAnalysis", "JDDetection", "RenderedCV", "CVStatus", "CVArtifact",
-                 "CVResult", "CVFailure", "ModelCall", "TokenUsage", "LogEntry", "CoverLetter"):
+    for gone in (
+        "JDAnalysis",
+        "JDDetection",
+        "RenderedCV",
+        "CVStatus",
+        "CVArtifact",
+        "CVResult",
+        "CVFailure",
+        "ModelCall",
+        "TokenUsage",
+        "LogEntry",
+        "CoverLetter",
+    ):
         assert not hasattr(cv_contracts, gone), gone
 
 

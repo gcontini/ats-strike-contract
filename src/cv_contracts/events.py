@@ -42,14 +42,11 @@ class StoreItem(BaseModel):
     base64: Optional[str] = Field(None, description="The content, when it is binary")
 
     @classmethod
-    def from_content(
-        cls, location: str, type: str, name: str, content: Union[str, bytes]
-    ) -> "StoreItem":
+    def from_content(cls, location: str, type: str, name: str, content: Union[str, bytes]) -> "StoreItem":
         """Text as ``text``, bytes as ``base64``."""
         if isinstance(content, str):
             return cls(location=location, type=type, name=name, text=content)
-        return cls(location=location, type=type, name=name,
-                   base64=base64.b64encode(content).decode("ascii"))
+        return cls(location=location, type=type, name=name, base64=base64.b64encode(content).decode("ascii"))
 
     def content(self) -> bytes:
         """The bytes to write, whichever way they travelled."""
@@ -83,7 +80,7 @@ class CVSession(BaseModel):
 
     reattached: bool = Field(
         description="True when this posting already had a session: nothing new was "
-                    "started, and its events replay from the start"
+        "started, and its events replay from the start"
     )
 
 

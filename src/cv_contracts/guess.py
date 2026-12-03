@@ -23,9 +23,7 @@ MAX_JD_CHARS = 30000
 _MAX_CONTROL_RATIO = 0.1
 
 
-def static_jd_guess(
-    text: str, *, min_chars: int = MIN_JD_CHARS, max_chars: int = MAX_JD_CHARS
-) -> bool:
+def static_jd_guess(text: str, *, min_chars: int = MIN_JD_CHARS, max_chars: int = MAX_JD_CHARS) -> bool:
     """Cheap structural checks: is this plausibly the text of a job posting?
 
     Says no to binary payloads and to anything outside the length band. A
