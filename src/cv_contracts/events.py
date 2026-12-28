@@ -1,7 +1,7 @@
 """A CV job as the client sees it: a session of events.
 
-``POST /v1/cv`` starts a job, or finds the one already started for the same
-posting, and ``GET /v1/cv/{id}/events`` streams what it does as server-sent
+``POST /v3/cv`` starts a job, or finds the one already started for the same
+posting, and ``GET /v3/cv/{id}/events`` streams what it does as server-sent
 events. Each event carries an ``id`` (its position in the session, from 1), a
 type, and one of the payloads below as JSON:
 
@@ -15,7 +15,7 @@ type         payload        when
 ============ ============== ==============================================
 
 A client skips an event type it does not know. The server keeps the events
-until the client acknowledges the session with ``DELETE /v1/cv/{id}``, so a
+until the client acknowledges the session with ``DELETE /v3/cv/{id}``, so a
 client that lost its connection, or comes back later, replays them from the
 start.
 """
@@ -76,7 +76,7 @@ class Failure(BaseModel):
 
 
 class CVSession(BaseModel):
-    """What ``POST /v1/cv`` answers, besides the session's id."""
+    """What ``POST /v3/cv`` answers, besides the session's id."""
 
     reattached: bool = Field(
         description="True when this posting already had a session: nothing new was "
@@ -85,7 +85,7 @@ class CVSession(BaseModel):
 
 
 class Cleanup(BaseModel):
-    """What ``DELETE /v1/cv?all`` did."""
+    """What ``DELETE /v3/cv?all`` did."""
 
     deleted: int = Field(description="Sessions deleted")
     running: int = Field(description="Sessions kept because their job is still running")

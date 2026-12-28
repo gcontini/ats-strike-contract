@@ -1,4 +1,4 @@
-# The HTTP API (protocol 2)
+# The HTTP API (protocol 3)
 
 Everything is `multipart/form-data` in and JSON out. There is no database and
 no accounts: every request carries what it needs. The one thing the server
@@ -7,21 +7,21 @@ has everything, or until it is older than `ATS_SESSION_TTL_DAYS`.
 
 The protocol knows no pipeline. A client sends a **pack** of files and stores
 what the server tells it to store; it never needs to know a prompt's name, a
-model role, a step or the analysis schema. That is what lets one client talk
-to a 0.5, a 1.x and a 2.0 server, side by side, on the same posting.
+model role, a step or the analysis schema. That is what lets one client have
+the same posting written by several pipelines, side by side.
 
 Base URL is wherever you run it — `http://localhost:8080` by default. The
 interactive OpenAPI page FastAPI generates is at `/docs`.
 
-The first path segment names the pipeline (`/v1`, `/v2`), and every pipeline
-answers the same endpoints with the same shapes; a client's server URL ends
-with it. Pipeline 2.0 has no job analysis and no letter: under `/v2`,
-`jd/detect`, `jd/analysis` and `letter` answer with v1's pipeline, so one
-server entry works for every command. The examples below use `/v1`.
+Every route but `/healthz` is under `/v3`. A **pipeline** is one way to write a
+CV (`v1`, `v2`), and all of them are behind the same URLs: the `pipeline` form
+field of the two calls that make a CV, `POST /v3/cv` and `POST /v3/cv/render`,
+says which one. `jd/detect`, `jd/analysis` and `letter` belong to no pipeline
+and take no such field.
 
 ## Conventions
 
-**Three parts, on every pipeline request.**
+**Three parts, on every POST.**
 
 | Part | Kind | Holds |
 |---|---|---|
@@ -29,8 +29,13 @@ server entry works for every command. The examples below use `/v1`.
 | `job` | file, repeatable | The posting as this server sees it: `job_description.txt`, `analysis.json`, and the files this server stored for the job before (`cv.json`, `cv.tex`, `steps/...`), named relative to its subfolder. A bare posting is a job with only `job_description.txt`. |
 | `settings` | form field | A JSON object: the `settings` table of the server's section in the client's `cv.toml`, forwarded untouched. Absent means `{}`. |
 
-What the files and settings mean is the pipeline's business: each server
-version lists what it reads in
+**The pipeline.** `POST /v3/cv` and `POST /v3/cv/render` also need the form
+field `pipeline`: the name of the pipeline that writes or renders the CV. A
+missing name, or one the server does not have, is a `400 bad_part` that lists
+the names it has, before any file is read.
+
+What the files and settings mean is the business of what reads them: each
+server version lists that in
 [its CV pipeline page](cv-pipeline.md#files-and-settings). The server only
 checks that they are what a request may carry, before any work: a name must be
 relative — no leading `/`, no `..` part, no backslash, not empty — else `400
@@ -39,7 +44,7 @@ anything is read; any one file over `ATS_MAX_PART_BYTES` (2 MB) is a `413`;
 `settings` that is not a JSON object is a `400`. A repeated name: the last one
 wins.
 
-**Auth.** If `ATS_API_TOKEN` is set, every `/{pipeline}/...` call must send
+**Auth.** If `ATS_API_TOKEN` is set, every `/v3/...` call must send
 `Authorization: Bearer <token>`; `/healthz` stays open so a platform probe
 works. With no token set, the server is open to anyone who can reach it, which
 is only reasonable on a private network.
@@ -59,11 +64,11 @@ Fields that are null are omitted.
 
 **Request ids.** The server generates a 12-hex-character id per request and
 echoes it in the `X-Request-Id` header. An inbound `X-Request-Id` is honoured
-if it matches `[A-Za-z0-9_-]{1,64}`. For `POST /v1/cv` it is the session's id,
+if it matches `[A-Za-z0-9_-]{1,64}`. For `POST /v3/cv` it is the session's id,
 and names its directory under the work root, so anything else would be a way
 to write where the server was not asked to.
 
-**The protocol number.** `/healthz` reports `"protocol": 2`. A server that
+**The protocol number.** `/healthz` reports `"protocol": 3`. A server that
 reports none is protocol 1, and the client refuses any number but its own.
 
 ## A thing to store
@@ -81,7 +86,7 @@ event or as an element of a REST reply's `items`:
 `location` and `type` are plain strings: a client skips a location, a type or
 an event name it does not know, so a server can add one without breaking an
 older client. Where the ats-strike client puts each one is in
-[the client guide](https://github.com/gcontini/ats-strike/blob/main/doc/client.md#job-folders).
+[the client guide](https://github.com/gcontini/ats-strike-client/blob/main/doc/client.md#job-folders).
 
 A **log** item's text is `<ts ISO-8601 seconds, UTC> <LEVEL padded to 7>
 [<stage>] <message>`, location `CV`. Token usage is a log line too: the server
@@ -99,14 +104,14 @@ of a REST reply when the request made at least one model call.
 | Method | Path | Auth | Costs | `data` |
 |---|---|---|---|---|
 | `GET` | `/healthz` | no | nothing | `ServerStatus` |
-| `POST` | `/{pipeline}/jd/detect` | yes | 0–1 small model call | `Detection` |
-| `POST` | `/{pipeline}/jd/analysis` | yes | 1 small model call | `Analysed` |
-| `POST` | `/{pipeline}/cv` | yes | minutes of model calls, a render, or nothing for a session already there | `202` + `CVSession` |
-| `GET` | `/{pipeline}/cv/{id}/events` | yes | nothing | server-sent events |
-| `DELETE` | `/{pipeline}/cv/{id}` | yes | nothing | `200`, no data |
-| `DELETE` | `/{pipeline}/cv?all` | yes | nothing | `Cleanup` |
-| `POST` | `/{pipeline}/cv/render` | yes | one `pdflatex` run | `Rendered` |
-| `POST` | `/{pipeline}/letter` | yes | 1 small model call | `Letter` |
+| `POST` | `/v3/jd/detect` | yes | 0–1 small model call | `Detection` |
+| `POST` | `/v3/jd/analysis` | yes | 1 small model call | `Analysed` |
+| `POST` | `/v3/cv` | yes | minutes of model calls, a render, or nothing for a session already there | `202` + `CVSession` |
+| `GET` | `/v3/cv/{id}/events` | yes | nothing | server-sent events |
+| `DELETE` | `/v3/cv/{id}` | yes | nothing | `200`, no data |
+| `DELETE` | `/v3/cv?all` | yes | nothing | `Cleanup` |
+| `POST` | `/v3/cv/render` | yes | one `pdflatex` run | `Rendered` |
+| `POST` | `/v3/letter` | yes | 1 small model call | `Letter` |
 
 ---
 
@@ -119,23 +124,24 @@ its job.
 {"request_id": "…", "ok": true, "data": {
   "status": "ok",                 // "degraded" when pdflatex is missing
   "version": "1.1.0",
-  "protocol": 2,
+  "protocol": 3,
   "pdflatex": true,
-  "models": {"detect": "deepseek-v4.1-flash", "analysis": "qwen3.8-flash",
-             "letter": "qwen3.8-flash", "cv": "gpt-6.1-terra", "…": "…"},
+  "models": {"v1.cv": "gpt-6.1-terra", "v2.compile": "qwen3.8-max",
+             "shared.analysis": "qwen3.8-flash", "…": "…"},
   "auth_required": false
 }}
 ```
 
-`models` is the model per role. A server that serves several pipelines names
-each role after its pipeline: `"v1.cv"`, `"v2.compile"`.
+`models` is the model per role. A role is named after its pipeline (`"v1.cv"`,
+`"v2.compile"`), or `shared` when no pipeline owns it: `"shared.detect"`,
+`"shared.analysis"`, `"shared.letter"`.
 
-## `POST /v1/jd/detect`
+## `POST /v3/jd/detect`
 
 Is the job's `job_description.txt` a job posting?
 
 ```bash
-curl -F job=@job_description.txt localhost:8080/v1/jd/detect
+curl -F job=@job_description.txt localhost:8080/v3/jd/detect
 ```
 
 Structural checks run first — length band (`ATS_JD_MIN_CHARS` …
@@ -146,23 +152,23 @@ reply. The same structural check ships in `cv_contracts.static_jd_guess`, so a
 client can run it before spending the call at all. No `job_description.txt` is a `400
 missing_part`; `pack` and `settings` are ignored.
 
-## `POST /v1/jd/analysis`
+## `POST /v3/jd/analysis`
 
 Scores a posting against the candidate in the pack and extracts its facts.
 
 ```bash
 curl -F job=@job_description.txt \
      -F pack=@candidate_profile.json -F pack=@candidate_preferences.md \
-     localhost:8080/v1/jd/analysis
+     localhost:8080/v3/jd/analysis
 ```
 
 Answers `{"analysis": {…}, "items": [...]}`. `analysis` is an opaque JSON
-object, as the server's pipeline wrote it — each server version has its own
+object, as the server wrote it — each server version has its own
 schema. A client needs only `job_title`, `company_name` and `should_apply`
 (`NO` | `CHECK` | `YES`) from it, and should keep the rest as it came. `items`
 are the request's log lines, the `Σ` line last.
 
-## `POST /v1/cv` → `GET /v1/cv/{id}/events` → `DELETE /v1/cv/{id}`
+## `POST /v3/cv` → `GET /v3/cv/{id}/events` → `DELETE /v3/cv/{id}`
 
 The expensive one. It does not wait: it starts the job as a **session**,
 which the caller follows as a stream of server-sent events and lets go of once
@@ -172,31 +178,31 @@ it has stored everything.
 sequenceDiagram
     participant C as caller
     participant S as server
-    C->>S: POST /v1/cv (pack, job, settings)<br/>X-Request-Id: the session id
+    C->>S: POST /v3/cv (pipeline, pack, job, settings)<br/>X-Request-Id: the session id
     S-->>C: 202 {reattached: false}
-    C->>S: GET /v1/cv/{id}/events
+    C->>S: GET /v3/cv/{id}/events
     loop while the job runs
         S-->>C: status · store
     end
     S-->>C: done {detail} — and the stream closes
     Note over C: has stored every item
-    C->>S: DELETE /v1/cv/{id}
+    C->>S: DELETE /v3/cv/{id}
     S-->>C: 200
 ```
 
 ```bash
-ID=$(sha256sum job_description.txt | cut -c1-64)
-curl -s -H "X-Request-Id: $ID" -F job=@job_description.txt \
+ID=$( (echo v1; cat job_description.txt) | sha256sum | cut -c1-64)
+curl -s -H "X-Request-Id: $ID" -F pipeline=v1 -F job=@job_description.txt \
      -F pack=@candidate_profile.json -F pack=@candidate_data.json \
-     -F settings='{"pages": 2}' localhost:8080/v1/cv
-curl -sN localhost:8080/v1/cv/$ID/events      # the job, to its last event
-curl -s -X DELETE localhost:8080/v1/cv/$ID    # once everything is stored
+     -F settings='{"pages": 2}' localhost:8080/v3/cv
+curl -sN localhost:8080/v3/cv/$ID/events      # the job, to its last event
+curl -s -X DELETE localhost:8080/v3/cv/$ID    # once everything is stored
 ```
 
-### `POST /v1/cv`
+### `POST /v3/cv`
 
-What a CV request does is decided by the job, the same way on every server
-version:
+The form field `pipeline` says which pipeline runs. What it does is decided by
+the job, the same way in every pipeline:
 
 1. the job holds `cv.json` → it is rendered (the document wins over the tex);
 2. else it holds `cv.tex` → it is compiled as it stands;
@@ -210,7 +216,7 @@ as it is ready, the 2.0 pipeline its job's steps as `steps/<name>.json` and
 `steps/<name>.md`. A **rendered** document stores `step` `cv.tex` and `cv`
 `cv.pdf`; a **compiled** tex stores `cv` `cv.pdf` only.
 
-**The 2.0 pipeline's store** (`/v2/cv`) is built once per profile and travels
+**The 2.0 pipeline's store** (`pipeline=v2`) is built once per profile and travels
 as `CACHE` `step` items: `items.json`, `tree.json` and `pool.json`, each
 stored as soon as it is built, with its readable page (`items.md`, `tree.md`,
 `pool.md`, `review.md`). The client keeps them in the server folder's
@@ -222,20 +228,23 @@ Answers `202` with `{"request_id": "<id>", "ok": true, "data": {"reattached":
 false}}`.
 
 **The session id is the caller's.** Send it as `X-Request-Id`. The client
-uses the SHA-256 of the job's `job_description.txt`, so running the same posting again
+uses the SHA-256 of the pipeline's name, a newline and the job's
+`job_description.txt`, so running the same posting again with the same pipeline
 finds the session it already has, and a client that died, or lost its
 connection, loses nothing it paid for. When the id already has a session,
 nothing is started — no slot is claimed either — and the answer says
 `"reattached": true`: follow its events as for a new one. Sessions whose last
 event is older than `ATS_SESSION_TTL_DAYS` (1 by default) are deleted first,
-so an old one is not found. With no `X-Request-Id`, the server picks an id and
+so an old one is not found. The server finds a session by its id alone: an id
+that does not depend on the pipeline would replay one pipeline's CV as
+another's. With no `X-Request-Id`, the server picks an id and
 every POST is a new job. `429 too_many_jobs` applies to a new job only.
 
 A pack problem the job finds once it runs — a missing `candidate_data.json`,
 say — ends the session with an `error` event carrying `400`, not a synchronous
 `400`.
 
-### `GET /v1/cv/{id}/events`
+### `GET /v3/cv/{id}/events`
 
 `text/event-stream`. Every event the session has — from the first, or from the
 one after `Last-Event-ID: n` — then each new one as the job writes it, until
@@ -296,7 +305,7 @@ pipeline does.
 `404 unknown_request` means there is no session by that id: it was
 acknowledged, it is older than the server keeps sessions, or it never started.
 
-### `DELETE /v1/cv/{id}`
+### `DELETE /v3/cv/{id}`
 
 Acknowledge: the caller has everything, and the server deletes the session.
 Do it once every item is stored, not before — until then the session is what
@@ -304,21 +313,22 @@ lets a caller that died get its CV back for nothing. `409 job_not_ready` while
 the job runs: its worker is still writing there, and a new session for the
 same posting would be the same directory. `404` when there is no such session.
 
-### `DELETE /v1/cv?all`
+### `DELETE /v3/cv?all`
 
-Deletes every session whose job is not running, and answers
-`{"deleted": 3, "running": 1}`. Without `all` it is a `400`: not something to
-do by accident.
+Deletes every session whose job is not running, whichever pipeline it ran, and
+answers `{"deleted": 3, "running": 1}`. Without `all` it is a `400`: not
+something to do by accident.
 
-## `POST /v1/cv/render`
+## `POST /v3/cv/render`
 
 The CV request minus the writing: the job's `cv.json` rendered, or its
-`cv.tex` compiled, with the pack's template and images. With neither file it
-is a `400 missing_part`; with both, the document wins.
+`cv.tex` compiled, with the pack's template and images, or the ones of the
+pipeline that `pipeline` names. With neither file it is a `400 missing_part`;
+with both, the document wins.
 
 ```bash
-curl -F job=@cv.json -F pack=@resume.tex.jinja localhost:8080/v1/cv/render
-curl -F job=@cv_edited.tex\;filename=cv.tex     localhost:8080/v1/cv/render
+curl -F pipeline=v1 -F job=@cv.json -F pack=@resume.tex.jinja localhost:8080/v3/cv/render
+curl -F pipeline=v1 -F job=@cv_edited.tex\;filename=cv.tex     localhost:8080/v3/cv/render
 ```
 
 Answers `{"items": [...]}`: the same items a CV request would store. Cheap
@@ -326,16 +336,16 @@ and deterministic: editing the content and rendering again never costs a model
 call. The rendered `.tex` is dated at render time, so rendering yesterday's
 document dates it today.
 
-## `POST /v1/letter`
+## `POST /v3/letter`
 
 ```bash
 curl -F job=@job_description.txt -F job=@analysis.json \
      -F pack=@candidate_profile.json -F pack=@candidate_data.json \
-     localhost:8080/v1/letter
+     localhost:8080/v3/letter
 ```
 
 Answers `{"text": "…", "items": [...]}`. The job's `analysis.json` is
-optional and makes the letter more targeted (on 1.x it also enables the web
+optional and makes the letter more targeted (it also enables the web
 research when the endpoint supports it).
 
 ## Errors
@@ -352,7 +362,7 @@ the TeX log says where the document breaks:
 
 | Status | Kind | Means |
 |---|---|---|
-| `400` | `bad_request`, `missing_part`, `bad_part` | A needed file is absent, empty, not UTF-8, not JSON, not an object; a name is unusable; too many files; `settings` is not an object |
+| `400` | `bad_request`, `missing_part`, `bad_part` | A needed file is absent, empty, not UTF-8, not JSON, not an object; a name is unusable; too many files; `settings` is not an object; `pipeline` is absent or unknown |
 | `401` | `unauthorized` | `ATS_API_TOKEN` is set and the request had no matching token. Answers with `WWW-Authenticate: Bearer` |
 | `404` | `unknown_request` | No CV session by that id: acknowledged, older than the server keeps sessions, or never started |
 | `409` | `job_not_ready` | The CV job is still running, so its session cannot be acknowledged yet |

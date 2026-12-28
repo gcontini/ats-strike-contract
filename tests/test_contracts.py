@@ -24,8 +24,8 @@ from cv_contracts import (
 )
 
 
-def test_this_is_protocol_two():
-    assert PROTOCOL == 2
+def test_this_is_protocol_three():
+    assert PROTOCOL == 3
 
 
 # --- a thing to store --------------------------------------------------------

@@ -26,26 +26,26 @@ class ServerStatus(BaseModel):
 
 
 class Detection(BaseModel):
-    """What ``POST /v1/jd/detect`` answers."""
+    """What ``POST /v3/jd/detect`` answers."""
 
     is_job_description: bool = Field(description="Whether to treat this text as a posting")
 
 
 class Analysed(BaseModel):
-    """What ``POST /v1/jd/analysis`` answers."""
+    """What ``POST /v3/jd/analysis`` answers."""
 
     analysis: Dict[str, Any] = Field(description="The analysis, as the server's pipeline wrote it")
     items: List[StoreItem] = Field(default_factory=list, description="Things to store")
 
 
 class Rendered(BaseModel):
-    """What ``POST /v1/cv/render`` answers."""
+    """What ``POST /v3/cv/render`` answers."""
 
     items: List[StoreItem] = Field(default_factory=list, description="Things to store")
 
 
 class Letter(BaseModel):
-    """What ``POST /v1/letter`` answers."""
+    """What ``POST /v3/letter`` answers."""
 
     text: str = Field(description="The letter, plain text")
     items: List[StoreItem] = Field(default_factory=list, description="Things to store")

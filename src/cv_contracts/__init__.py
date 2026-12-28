@@ -30,7 +30,7 @@ from .guess import MAX_JD_CHARS, MIN_JD_CHARS, static_jd_guess
 from .payloads import Analysed, Detection, Letter, Rendered, ServerStatus
 
 #: The wire protocol this package describes.
-PROTOCOL = 2
+PROTOCOL = 3
 
 __all__ = [
     "PROTOCOL",

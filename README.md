@@ -5,9 +5,9 @@ else: the `cv_contracts` package (pydantic models, the response envelope, the
 protocol number, the free JD pre-check) and [the protocol](PROTOCOL.md) it
 describes.
 
-It knows no pipeline — no prompt names, no model roles, no step names. That is
-what lets one client talk to a 0.5, a 1.x and a 2.0 server alike, and why every
-release line of the server can share this one repository.
+It knows no pipeline — no prompt names, no model roles, no step names. A
+pipeline is a name the client sends and the server looks up, so a server can add
+one without a change here.
 
 ## How it is used
 
