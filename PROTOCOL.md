@@ -14,7 +14,7 @@ Base URL is wherever you run it — `http://localhost:8080` by default. The
 interactive OpenAPI page FastAPI generates is at `/docs`.
 
 Every route but `/healthz` is under `/v3`. A **pipeline** is one way to write a
-CV (`v1`, `v2`), and all of them are behind the same URLs: the `pipeline` form
+CV (`v2`, `v05`), and all of them are behind the same URLs: the `pipeline` form
 field of the two calls that make a CV, `POST /v3/cv` and `POST /v3/cv/render`,
 says which one. `jd/detect`, `jd/analysis` and `letter` belong to no pipeline
 and take no such field.
@@ -36,7 +36,7 @@ the names it has, before any file is read.
 
 What the files and settings mean is the business of what reads them: each
 server version lists that in
-[its CV pipeline page](cv-pipeline.md#files-and-settings). The server only
+[its server page](server.md#files-and-settings). The server only
 checks that they are what a request may carry, before any work: a name must be
 relative — no leading `/`, no `..` part, no backslash, not empty — else `400
 bad_part`; more than 200 files in `pack` and `job` together is a `400` before
@@ -79,7 +79,7 @@ event or as an element of a REST reply's `items`:
 ```jsonc
 {"location": "CV",                 // CV: the job folder | CACHE: <server folder>/cache
  "type": "step",                   // log: append a line | step: write a file | cv: the final PDF
- "name": "steps/key_points.json",  // relative path; empty for a log
+ "name": "steps/plan.json",        // relative path; empty for a log
  "text": "..."}                    // UTF-8 content — or "base64": "..." for binary (the PDF)
 ```
 
@@ -93,7 +93,7 @@ A **log** item's text is `<ts ISO-8601 seconds, UTC> <LEVEL padded to 7>
 appends one
 
 ```text
-2026-11-13T09:46:12+00:00 INFO    [run] Σ 21 model call(s), 961.4s | input=48211, thinking=30117, output=9822
+2026-11-13T09:46:12+00:00 INFO    [run] Σ 7 model call(s), 171.4s | input=48211, thinking=30117, output=9822
 ```
 
 as the last log item before a CV job's `done` or `error`, and as the last item
@@ -126,14 +126,14 @@ its job.
   "version": "1.1.0",
   "protocol": 3,
   "pdflatex": true,
-  "models": {"v1.cv": "gpt-6.1-terra", "v2.compile": "qwen3.8-max",
+  "models": {"v2.compile": "qwen3.8-max", "v2.varnish": "gpt-6.2-sol",
              "shared.analysis": "qwen3.8-flash", "…": "…"},
   "auth_required": false
 }}
 ```
 
-`models` is the model per role. A role is named after its pipeline (`"v1.cv"`,
-`"v2.compile"`), or `shared` when no pipeline owns it: `"shared.detect"`,
+`models` is the model per role. A role is named after its pipeline
+(`"v2.compile"`), or `shared` when no pipeline owns it: `"shared.detect"`,
 `"shared.analysis"`, `"shared.letter"`.
 
 ## `POST /v3/jd/detect`
@@ -191,10 +191,10 @@ sequenceDiagram
 ```
 
 ```bash
-ID=$( (echo v1; cat job_description.txt) | sha256sum | cut -c1-64)
-curl -s -H "X-Request-Id: $ID" -F pipeline=v1 -F job=@job_description.txt \
+ID=$( (echo v2; cat job_description.txt) | sha256sum | cut -c1-64)
+curl -s -H "X-Request-Id: $ID" -F pipeline=v2 -F job=@job_description.txt \
      -F pack=@candidate_profile.json -F pack=@candidate_data.json \
-     -F settings='{"pages": 2}' localhost:8080/v3/cv
+     localhost:8080/v3/cv
 curl -sN localhost:8080/v3/cv/$ID/events      # the job, to its last event
 curl -s -X DELETE localhost:8080/v3/cv/$ID    # once everything is stored
 ```
@@ -210,19 +210,16 @@ the job, the same way in every pipeline:
 
 There is no step-level resume: a job that holds only `steps/...` is written
 again. A **written** CV stores `step` `cv.json` (the merged document,
-`indent=2`, `ensure_ascii=False`), `step` `cv.tex`, and `cv` `cv.pdf`; the 1.x
-pipeline also stores each intermediate result as `step` `steps/<name>.json`
-as it is ready, the 2.0 pipeline its job's steps as `steps/<name>.json` and
-`steps/<name>.md`. A **rendered** document stores `step` `cv.tex` and `cv`
+`indent=2`, `ensure_ascii=False`), `step` `cv.tex`, and `cv` `cv.pdf`, plus the
+job's steps as `steps/<name>.json`. A **rendered** document stores `step` `cv.tex` and `cv`
 `cv.pdf`; a **compiled** tex stores `cv` `cv.pdf` only.
 
 **The 2.0 pipeline's store** (`pipeline=v2`) is built once per profile and travels
 as `CACHE` `step` items: `items.json`, `tree.json` and `pool.json`, each
-stored as soon as it is built, with its readable page (`items.md`, `tree.md`,
-`pool.md`, `review.md`). The client keeps them in the server folder's
+stored as soon as it is built. The client keeps them in the server folder's
 `cache/`, and every pack sends them back (`cache/items.json`, ...); the
 pipeline builds only the files the pack lacks, in that order. Nothing checks the store against the profile: after a profile
-change, delete `cache/`. No other pipeline stores a `CACHE` item.
+change, delete `cache/`.
 
 Answers `202` with `{"request_id": "<id>", "ok": true, "data": {"reattached":
 false}}`.
@@ -260,19 +257,19 @@ data: {"status": "started", "detail": ""}
 
 id: 2
 event: status
-data: {"status": "jd_evaluation", "detail": ""}
+data: {"status": "Job reading", "detail": ""}
 
 id: 3
 event: store
-data: {"location": "CV", "type": "log", "name": "", "text": "2026-11-13T09:30:53+00:00 INFO    [cv.jd_evaluation]   ⏱ [jd_evaluation] deepseek-flash 21.2s | input=1847, thinking=7256, output=832"}
+data: {"location": "CV", "type": "log", "name": "", "text": "2026-11-13T09:30:53+00:00 INFO    [Job reading]   ⏱ [allocate] qwen3.8-flash 21.2s | input=1847, thinking=7256, output=832"}
 
 id: 4
 event: store
-data: {"location": "CV", "type": "step", "name": "steps/key_points.json", "text": "[\n  {\n    \"id\": 1, …"}
+data: {"location": "CV", "type": "step", "name": "steps/allocation.json", "text": "{\n \"title\": \"Head of IT\", …"}
 
 id: 5
 event: status
-data: {"status": "profile_scoring", "detail": "11 key points, tokens used=9935, thinking=7256, elapsed=21.3s"}
+data: {"status": "Content choice", "detail": "Job reading: 1 call(s), 21s, tokens 1847 in, 7256 thinking, 832 out; 12 requirements"}
 
 id: 96
 event: store
@@ -280,11 +277,11 @@ data: {"location": "CV", "type": "cv", "name": "cv.pdf", "base64": "JVBERi0…"}
 
 id: 97
 event: store
-data: {"location": "CV", "type": "log", "name": "", "text": "… INFO    [run] Σ 21 model call(s), 961.4s | input=…, thinking=…, output=…"}
+data: {"location": "CV", "type": "log", "name": "", "text": "… INFO    [run] Σ 7 model call(s), 171.4s | input=…, thinking=…, output=…"}
 
 id: 98
 event: done
-data: {"detail": "done, 21 model calls, 2 page(s)"}
+data: {"detail": "done, 7 model calls, 2 page(s)"}
 ```
 
 | Event | Payload | Notes |
@@ -299,8 +296,9 @@ data: {"detail": "done, 21 model calls, 2 page(s)"}
 (`400`, `422`, `502`, `504`) and the cause in the same form as any other error;
 the `Σ` line before it still says what the run cost. A job the server
 restarted under ends with `503 unavailable`. See
-[the CV pipeline](cv-pipeline.md) for what each step of this server's
-pipeline does.
+[CV pipeline 2.0](CV-PIPELINE-V2.md) and
+[CV pipeline 0.5](cv-pipeline-v05.md) for what each step of this server's
+pipelines does.
 
 `404 unknown_request` means there is no session by that id: it was
 acknowledged, it is older than the server keeps sessions, or it never started.
@@ -327,8 +325,8 @@ pipeline that `pipeline` names. With neither file it is a `400 missing_part`;
 with both, the document wins.
 
 ```bash
-curl -F pipeline=v1 -F job=@cv.json -F pack=@resume.tex.jinja localhost:8080/v3/cv/render
-curl -F pipeline=v1 -F job=@cv_edited.tex\;filename=cv.tex     localhost:8080/v3/cv/render
+curl -F pipeline=v2 -F job=@cv.json -F pack=@resume.tex.jinja localhost:8080/v3/cv/render
+curl -F pipeline=v2 -F job=@cv_edited.tex\;filename=cv.tex     localhost:8080/v3/cv/render
 ```
 
 Answers `{"items": [...]}`: the same items a CV request would store. Cheap
@@ -357,7 +355,7 @@ the TeX log says where the document breaks:
 
 ```json
 {"request_id": "b510f8dff047", "ok": false,
- "error": "model_output [cv.profile_scoring]: profile_scoring: no usable reply in 3 attempts:\n- it is not a JSON list"}
+ "error": "model_output [Job reading]: allocate: no usable reply in 3 attempts:\n- it was empty"}
 ```
 
 | Status | Kind | Means |
@@ -373,7 +371,7 @@ the TeX log says where the document breaks:
 | `504` | `latex_timeout`, `provider_timeout` | A compile or the provider hit its timeout |
 | `500` | `internal_error` | A bug here. Everything else above is an answer, not a crash |
 
-The stage in brackets (`[cv.profile_scoring]`, `[compile]`, `[render]`) says
+The stage in brackets (`[Job reading]`, `[compile]`, `[render]`) says
 where in the pipeline it happened. For a CV job, the attempts that led there —
 every failed one included, with its token cost — are in the session's log
 items. For any other request, the reply's `items` carry its log lines; the

@@ -30,7 +30,7 @@ def test_this_is_protocol_three():
 
 # --- a thing to store --------------------------------------------------------
 def test_text_travels_as_text():
-    item = StoreItem.from_content("CV", "step", "steps/key_points.json", '{"à": 1}')
+    item = StoreItem.from_content("CV", "step", "steps/plan.json", '{"à": 1}')
     assert (item.text, item.base64) == ('{"à": 1}', None)
     assert item.content() == '{"à": 1}'.encode("utf-8")
 
